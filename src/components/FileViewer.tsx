@@ -293,10 +293,15 @@ const FileViewer: React.FC<FileViewerProps> = ({searchResult, searchKeyword, onC
             return;
         }
 
-        await uploadDroppedFiles(droppedFiles, {
-            locationPrefix: buildCurrentLocation(),
-        });
-        await refreshCurrentDir();
+        try {
+            await uploadDroppedFiles(droppedFiles, {
+                locationPrefix: buildCurrentLocation(),
+            });
+        } catch (error) {
+            window.alert(error instanceof Error ? error.message : "업로드 실패");
+        } finally {
+            await refreshCurrentDir();
+        }
     }
 
     // 현재 경로 이름을 업로드 메타데이터 location 값으로 변환
