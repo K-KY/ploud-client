@@ -359,13 +359,13 @@ const FileViewer: React.FC<FileViewerProps> = ({searchResult, searchKeyword, onC
             {
                 key: 'rename',
                 label: '이름 변경',
-                icon: <DirIcon/>,
+                icon: <FileIcon/>,
                 onClick: () => renameFile(file),
             },
             {
                 key: 'delete',
                 label: '삭제',
-                icon: <DirIcon/>,
+                icon: <FileIcon/>,
                 danger: true,
                 onClick: () => deleteFile(file),
             },
