@@ -10,6 +10,18 @@ type InternalDragPayload =
     | {
         kind: "file";
         fileSeq: number;
+	    };
+
+type ShareSubject =
+    | {
+        kind: "directory";
+        seq: number;
+        name: string;
+    }
+    | {
+        kind: "file";
+        seq: number;
+        name: string;
     };
 
 interface FileViewerProps {
@@ -18,4 +30,4 @@ interface FileViewerProps {
     onClearSearch?: () => void;
 }
 
-export type {FileViewerProps, InternalDragPayload};
+export type {FileViewerProps, InternalDragPayload, ShareSubject};

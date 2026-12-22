@@ -23,7 +23,7 @@ import {useNavigate, useParams} from "react-router-dom";
 import {useDirTreeStore} from "../service/dir/DirTreeStore.ts";
 import {extractDroppedFiles, uploadDroppedFiles} from "../service/upload/uploadDroppedFiles.ts";
 import type {ActionMenuItem} from "../types/ActionMenuTypes.ts";
-import type {FileViewerProps, InternalDragPayload} from "../types/FileViewerTypes.ts";
+import type {FileViewerProps, InternalDragPayload, ShareSubject} from "../types/FileViewerTypes.ts";
 import {formatFileSize} from "../service/unitFormatter.ts";
 
 const ROOT_DIR_SEQ = 0;
@@ -34,6 +34,12 @@ const FileViewer: React.FC<FileViewerProps> = ({searchResult, searchKeyword, onC
     const [files, setFiles] = useState<FileInfo[]>([]);
     const [dragOverTargetSeq, setDragOverTargetSeq] = useState<number | null | undefined>(undefined);
     const [isExternalDragOver, setIsExternalDragOver] = useState(false);
+    const [shareSubject, setShareSubject] = useState<ShareSubject | null>(null);
+    const [shareEmail, setShareEmail] = useState("");
+    const [shareUsers, setShareUsers] = useState<string[]>([]);
+    const [shareEmailError, setShareEmailError] = useState("");
+    const [allowLinkAccess, setAllowLinkAccess] = useState(false);
+    const [linkCopied, setLinkCopied] = useState(false);
     const params = useParams<{ dir?: string;  }>();
     const parsedDirSeq = Number(params.dir ?? ROOT_DIR_SEQ);
     const currentDirSeq = Number.isNaN(parsedDirSeq) ? ROOT_DIR_SEQ : parsedDirSeq;
@@ -310,6 +316,12 @@ const FileViewer: React.FC<FileViewerProps> = ({searchResult, searchKeyword, onC
                 onClick: () => downloadDir(dir),
             },
             {
+                key: 'share',
+                label: '디렉토리 공유',
+                icon: <DirIcon/>,
+                onClick: () => shareDir(dir),
+            },
+            {
                 key: 'rename',
                 label: '이름 변경',
                 icon: <DirIcon/>,
@@ -330,8 +342,14 @@ const FileViewer: React.FC<FileViewerProps> = ({searchResult, searchKeyword, onC
             {
                 key: 'download',
                 label: '다운로드',
-                icon: <DirIcon/>,
+                icon: <FileIcon/>,
                 onClick: () => downloadFile(file),
+            },
+            {
+                key: 'share',
+                label: '파일 공유',
+                icon: <FileIcon/>,
+                onClick: () => shareFile(file),
             },
             {
                 key: 'rename',
@@ -355,6 +373,14 @@ const FileViewer: React.FC<FileViewerProps> = ({searchResult, searchKeyword, onC
         a.href = downloadUrl.preSignedUrl;
         a.download = file.title;
         a.click();
+    }
+
+    function shareFile(file: FileInfo) {
+        openShareModal({
+            kind: "file",
+            seq: file.fileSeq,
+            name: file.title,
+        });
     }
 
     async function renameFile(file: FileInfo) {
@@ -385,6 +411,68 @@ const FileViewer: React.FC<FileViewerProps> = ({searchResult, searchKeyword, onC
     function downloadDir(dir: DirectoryInfo) {
         getDirDownloadUrl(dir);
 
+    }
+
+    function shareDir(dir: DirectoryInfo) {
+        openShareModal({
+            kind: "directory",
+            seq: dir.dirSeq,
+            name: dir.dirName,
+        });
+    }
+
+    function openShareModal(subject: ShareSubject) {
+        setShareSubject(subject);
+        setShareEmail("");
+        setShareUsers([]);
+        setShareEmailError("");
+        setAllowLinkAccess(false);
+        setLinkCopied(false);
+    }
+
+    function closeShareModal() {
+        setShareSubject(null);
+    }
+
+    function addShareUser() {
+        const email = shareEmail.trim().toLowerCase();
+
+        if (!email) {
+            setShareEmailError("이메일을 입력하세요.");
+            return;
+        }
+
+        if (!isValidEmail(email)) {
+            setShareEmailError("올바른 이메일 형식이 아닙니다.");
+            return;
+        }
+
+        if (shareUsers.includes(email)) {
+            setShareEmailError("이미 추가된 사용자입니다.");
+            return;
+        }
+
+        setShareUsers((prev) => [...prev, email]);
+        setShareEmail("");
+        setShareEmailError("");
+    }
+
+    function removeShareUser(email: string) {
+        setShareUsers((prev) => prev.filter((userEmail) => userEmail !== email));
+    }
+
+    async function copyShareLink() {
+        if (!shareSubject) {
+            return;
+        }
+
+        const shareUrl = `${window.location.origin}/share/${shareSubject.kind}/${shareSubject.seq}`;
+        await navigator.clipboard.writeText(shareUrl);
+        setLinkCopied(true);
+    }
+
+    function isValidEmail(email: string) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     }
 
     async function renameDir(dir: DirectoryInfo) {
@@ -500,6 +588,87 @@ const FileViewer: React.FC<FileViewerProps> = ({searchResult, searchKeyword, onC
                     ) : null}
                 </div>
             </div>
+            {shareSubject ? (
+                <div className={styles.modalOverlay} onClick={closeShareModal}>
+                    <div className={styles.shareModal} onClick={(event) => event.stopPropagation()}>
+                        <div className={styles.shareHeader}>
+                            <div>
+                                <div className={styles.shareTitle}>공유</div>
+                                <div className={styles.shareSubtitle}>{shareSubject.name}</div>
+                            </div>
+                            <button type="button" className={styles.modalCloseButton} onClick={closeShareModal}>
+                                ×
+                            </button>
+                        </div>
+
+                        <div className={styles.shareSection}>
+                            <label className={styles.shareLabel} htmlFor="share-user-email">
+                                액세스 가능한 사용자
+                            </label>
+                            <div className={styles.shareInputRow}>
+                                <input
+                                    id="share-user-email"
+                                    className={styles.shareInput}
+                                    type="email"
+                                    value={shareEmail}
+                                    placeholder="이메일 주소 입력"
+                                    onChange={(event) => {
+                                        setShareEmail(event.target.value);
+                                        setShareEmailError("");
+                                    }}
+                                    onKeyDown={(event) => {
+                                        if (event.key === "Enter") {
+                                            event.preventDefault();
+                                            addShareUser();
+                                        }
+                                    }}
+                                />
+                                <button type="button" className={styles.shareAddButton} onClick={addShareUser}>
+                                    추가
+                                </button>
+                            </div>
+                            {shareEmailError ? (
+                                <div className={styles.shareInputError}>{shareEmailError}</div>
+                            ) : null}
+
+                            <div className={styles.shareUserList}>
+                                {shareUsers.length === 0 ? (
+                                    <div className={styles.shareEmpty}>추가된 사용자가 없습니다</div>
+                                ) : (
+                                    shareUsers.map((email) => (
+                                        <div className={styles.shareUserChip} key={email}>
+                                            <span>{email}</span>
+                                            <button type="button" onClick={() => removeShareUser(email)}>
+                                                ×
+                                            </button>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                        </div>
+
+                        <div className={styles.shareSection}>
+                            <label className={styles.linkAccessRow}>
+                                <input
+                                    type="checkbox"
+                                    checked={allowLinkAccess}
+                                    onChange={(event) => setAllowLinkAccess(event.target.checked)}
+                                />
+                                <span>링크가 있는 모든 사용자 허용</span>
+                            </label>
+                        </div>
+
+                        <div className={styles.shareFooter}>
+                            <button type="button" className={styles.copyLinkButton} onClick={copyShareLink}>
+                                {linkCopied ? "복사됨" : "링크 복사"}
+                            </button>
+                            <button type="button" className={styles.shareDoneButton} onClick={closeShareModal}>
+                                완료
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            ) : null}
         </div>
     )
 }
