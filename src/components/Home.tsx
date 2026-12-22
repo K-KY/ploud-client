@@ -83,7 +83,7 @@ export function Home() {
 
             localStorage.removeItem("accessToken");
 
-            window.location.replace("/ploud/login");
+            navigate("/login", {replace: true});
         } catch (error) {
             console.error("로그아웃 실패:", error);
         }
