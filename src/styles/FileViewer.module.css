@@ -142,6 +142,215 @@
     font-weight: 600;
 }
 
+.modalOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    background: rgba(15, 23, 42, 0.42);
+}
+
+.shareModal {
+    width: min(100%, 32rem);
+    border: 1px solid #dfe3eb;
+    border-radius: 1.25rem;
+    background: #ffffff;
+    box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
+    overflow: hidden;
+}
+
+.shareHeader {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.25rem 1.5rem;
+    border-bottom: 1px solid #edf1f7;
+}
+
+.shareTitle {
+    color: #202124;
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+
+.shareSubtitle {
+    max-width: 24rem;
+    margin-top: 0.25rem;
+    color: #5f6368;
+    font-size: 0.92rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.modalCloseButton {
+    width: 2rem;
+    height: 2rem;
+    border: none;
+    border-radius: 999px;
+    background: #eef2f7;
+    color: #475569;
+    cursor: pointer;
+    font-size: 1.2rem;
+    line-height: 1;
+}
+
+.modalCloseButton:hover {
+    background: #dfe7f5;
+}
+
+.shareSection {
+    padding: 1.15rem 1.5rem;
+    border-bottom: 1px solid #edf1f7;
+}
+
+.shareLabel {
+    display: block;
+    margin-bottom: 0.65rem;
+    color: #374151;
+    font-size: 0.9rem;
+    font-weight: 800;
+}
+
+.shareInputRow {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.shareInput {
+    min-width: 0;
+    flex: 1;
+    height: 2.6rem;
+    padding: 0 0.85rem;
+    border: 1px solid #d7dce5;
+    border-radius: 0.75rem;
+    color: #202124;
+    font-size: 0.94rem;
+    outline: none;
+}
+
+.shareInput:focus {
+    border-color: #1a73e8;
+    box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.12);
+}
+
+.shareInputError {
+    margin-top: 0.45rem;
+    color: #dc2626;
+    font-size: 0.84rem;
+    font-weight: 700;
+}
+
+.shareAddButton,
+.copyLinkButton,
+.shareDoneButton {
+    height: 2.6rem;
+    border: none;
+    border-radius: 0.75rem;
+    padding: 0 1rem;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.shareAddButton {
+    background: #e8f0fe;
+    color: #1a73e8;
+}
+
+.shareAddButton:hover {
+    background: #d8e6ff;
+}
+
+.shareUserList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-height: 2rem;
+    margin-top: 0.75rem;
+}
+
+.shareEmpty {
+    color: #94a3b8;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.shareUserChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    max-width: 100%;
+    padding: 0.4rem 0.55rem 0.4rem 0.7rem;
+    border-radius: 999px;
+    background: #f1f6ff;
+    color: #334155;
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.shareUserChip span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.shareUserChip button {
+    width: 1.25rem;
+    height: 1.25rem;
+    border: none;
+    border-radius: 999px;
+    background: #dfe7f5;
+    color: #475569;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.linkAccessRow {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    color: #202124;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.linkAccessRow input {
+    width: 1.05rem;
+    height: 1.05rem;
+    accent-color: #1a73e8;
+}
+
+.shareFooter {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.65rem;
+    padding: 1rem 1.5rem 1.25rem;
+}
+
+.copyLinkButton {
+    background: #eef2f7;
+    color: #334155;
+}
+
+.copyLinkButton:hover {
+    background: #dfe7f5;
+}
+
+.shareDoneButton {
+    background: #1a73e8;
+    color: #ffffff;
+}
+
+.shareDoneButton:hover {
+    background: #155fc1;
+}
+
 @media (max-width: 768px) {
     .viewerHeader {
         grid-template-columns: minmax(0, 1fr) 3rem;
@@ -158,5 +367,25 @@
 
     .row {
         padding: 0.85rem 0.9rem !important;
+    }
+
+    .modalOverlay {
+        align-items: flex-end;
+        padding: 0.75rem;
+    }
+
+    .shareModal {
+        border-radius: 1rem;
+    }
+
+    .shareInputRow,
+    .shareFooter {
+        flex-direction: column;
+    }
+
+    .shareAddButton,
+    .copyLinkButton,
+    .shareDoneButton {
+        width: 100%;
     }
 }
