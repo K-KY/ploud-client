@@ -24,7 +24,7 @@ function App() {
 
     return (
         <>
-            <BrowserRouter basename="/ploud">
+            <BrowserRouter basename={import.meta.env.BASE_URL}>
                 <Routes>
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/" element={
