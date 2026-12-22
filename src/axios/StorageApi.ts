@@ -3,6 +3,7 @@ import axios from "axios";
 import type {FileWithId} from "../types/FileWithId.ts";
 import {userAuthStore} from "../stores/token.store.ts";
 import {refresh} from "./UserApi.ts";
+import {API_BASE_URL} from "./apiConfig.ts";
 import type {FileInfo} from "../types/FileInfo.ts";
 import type {DirectoryInfo} from "../types/DirectoryInfo.ts";
 import type {DirHierarchyInfo} from "../types/DirHierarchyInfo.ts";
@@ -16,8 +17,7 @@ import type {
 } from "../types/StorageApiTypes.ts";
 
 export const api = axios.create({
-
-    baseURL: "https://kky.tail0a6d17.ts.net/ploud/api",
+    baseURL: API_BASE_URL,
     withCredentials: true,
 })
 
@@ -137,8 +137,7 @@ const getDownloadUrl = async (file: FileInfo) => {
 }
 
 const getDirDownloadUrl = async (dir: DirectoryInfo) => {
-    const downloadUrl = "http://localhost:8081/download-zip?dirSeq=" + dir.dirSeq;
-    // const downloadUrl = "https://kky.tail0a6d17.ts.net/ploud/api/download-zip?dirSeq=" + dir.dirSeq;
+    const downloadUrl = `${API_BASE_URL}/download-zip?dirSeq=${dir.dirSeq}`;
     const a = document.createElement('a');
     a.href = downloadUrl;
     a.download = dir.dirName;

@@ -2,9 +2,10 @@ import axios from "axios";
 import type {StorageInfo} from "../types/StorageInfo.ts";
 import {userAuthStore} from "../stores/token.store.ts";
 import {refresh} from "./UserApi.ts";
+import {API_BASE_URL} from "./apiConfig.ts";
 
 const api = axios.create({
-    baseURL: "https://kky.tail0a6d17.ts.net/ploud/api",
+    baseURL: API_BASE_URL,
     withCredentials: true
 })
 const postFile = async (request: StorageInfo) => {
