@@ -1,4 +1,4 @@
-import {getPresignedUrl} from "../../axios/StorageApi.ts";
+import {putFile, uploadWithLimit} from "./uploadBatch.ts";
 import {postFile} from "../../axios/MetadataApi.ts";
 import type {FileWithId} from "../../types/FileWithId.ts";
 import type {StorageInfo} from "../../types/StorageInfo.ts";
@@ -42,19 +42,11 @@ export async function uploadDroppedFiles(files: DroppedFile[], options: UploadDr
         storageKey: "",
     }));
 
-    const presignedUrls = await getPresignedUrl(fileWithIds);
-
-    const uploadTargets = fileWithIds.map((fileWithId) => {
-        const urlData = presignedUrls.find((item: { fileId: string }) => item.fileId === fileWithId.id);
-
-        return {
-            ...fileWithId,
-            preSignedUrl: urlData?.preSignedUrl || urlData?.url,
-            storageKey: urlData?.storageKey,
-        };
-    });
-
-    await Promise.all(uploadTargets.map((target) => uploadSingleFile(target, options)));
+    const results = await uploadWithLimit(fileWithIds, (file) => uploadSingleFile(file, options));
+    const failed = results.filter((result) => result.status === "rejected");
+    if (failed.length > 0) {
+        throw new Error(`${failed.length}개 파일 업로드 실패`);
+    }
 }
 
 async function uploadSingleFile(fileWithId: FileWithId, options: UploadDroppedFilesOptions) {
@@ -71,31 +63,6 @@ async function uploadSingleFile(fileWithId: FileWithId, options: UploadDroppedFi
     };
 
     await postFile(metadata);
-}
-
-function putFile(preSignedUrl: string, file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-
-        xhr.open("PUT", preSignedUrl);
-        xhr.onload = () => {
-            if (xhr.status !== 200) {
-                reject(new Error(xhr.responseText || "업로드 실패"));
-                return;
-            }
-
-            const eTag = xhr.getResponseHeader("ETag");
-
-            if (!eTag) {
-                reject(new Error("업로드 응답에 ETag가 없습니다."));
-                return;
-            }
-
-            resolve(eTag);
-        };
-        xhr.onerror = () => reject(new Error("네트워크 오류가 발생했습니다."));
-        xhr.send(file);
-    });
 }
 
 async function readEntry(entry: FileSystemEntry, parentPath: string): Promise<DroppedFile[]> {

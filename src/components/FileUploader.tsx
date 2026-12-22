@@ -2,7 +2,7 @@ import {type ChangeEvent, type InputHTMLAttributes, useState} from 'react';
 import type {FileWithId} from "../types/FileWithId.ts";
 import type {UploadStatus} from "../types/UploadStatus.ts";
 import styles from "../styles/FileUploader.module.css"
-import {getPresignedUrl} from "../axios/StorageApi.ts";
+import {putFile, uploadWithLimit} from "../service/upload/uploadBatch.ts";
 import {postFile} from "../axios/MetadataApi.ts";
 import type {StorageInfo} from "../types/StorageInfo.ts";
 import {useNavigate} from "react-router-dom";
@@ -53,157 +53,70 @@ export default function FileUploader() {
         setUploadStatus(prev => ({...prev, ...newStatus}));
     };
 
-    const uploadFile = (fileWithId: FileWithId): Promise<void> =>
-        new Promise((resolve, reject) => {
+    const uploadFile = async (fileWithId: FileWithId): Promise<void> => {
+        setUploadStatus(prev => ({
+            ...prev,
+            [fileWithId.id]: {status: 'uploading', message: '업로드 중...', progress: 0}
+        }));
 
+        const eTag = await putFile(fileWithId.preSignedUrl, fileWithId.file, (percent) => {
             setUploadStatus(prev => ({
                 ...prev,
-                [fileWithId.id]: {status: 'uploading', message: '업로드 중...', progress: 0}
+                [fileWithId.id]: {
+                    status: 'uploading',
+                    message: `업로드 중... ${percent}%`,
+                    progress: percent
+                }
             }));
-
-
-            try {
-                const xhr = new XMLHttpRequest();
-
-                xhr.upload.addEventListener('progress', (e) => {
-                    if (e.lengthComputable) {
-                        const percent = Math.round((e.loaded / e.total) * 100);
-                        setUploadStatus(prev => ({
-                            ...prev,
-                            [fileWithId.id]: {
-                                status: 'uploading',
-                                message: `업로드 중... ${percent}%`,
-                                progress: percent
-                            }
-                        }));
-                    }
-                });
-
-                xhr.addEventListener('load', () => {
-                    if (xhr.status === 200) {
-                        console.log("etag = ", xhr.getResponseHeader("ETag"))
-                        try {
-                            setUploadStatus(prev => ({
-                                ...prev,
-                                [fileWithId.id]: {
-                                    status: 'success',
-                                    message: '업로드 완료',
-                                    progress: 100,
-                                }
-                            }));
-
-                            const eTagHeader = xhr.getResponseHeader("ETag");
-
-                            if (!eTagHeader) {
-                                console.error("파일 업로드 실패");
-                                // 에러 처리 로직 (업로드 실패 처리 등)
-                                return;
-                            }
-
-
-                            const file: StorageInfo = {
-                                originalFilename: fileWithId.file.webkitRelativePath ? fileWithId.file.webkitRelativePath : fileWithId.file.name,
-                                location: "",
-                                size: fileWithId.file.size,
-                                storageKey: fileWithId.storageKey,
-                                contentType: fileWithId.file.type,
-                                fileHash: eTagHeader.replace(/"/g, "")
-                            }
-                            console.log(file)
-
-                            postFile(file)
-
-
-                        } catch (error) {
-                            console.error(error);
-                            setUploadStatus(prev => ({
-                                ...prev,
-                                [fileWithId.id]: {
-                                    status: 'success',
-                                    message: '업로드 완료',
-                                    progress: 100
-                                }
-                            }));
-                        }
-                    } else {
-                        const errorMessage = xhr.responseText || '업로드 실패';
-                        setUploadStatus(prev => ({
-                            ...prev,
-                            [fileWithId.id]: {
-                                status: 'error',
-                                message: `업로드 실패: ${errorMessage}`
-                            }
-                        }));
-                    }
-
-                });
-
-                xhr.addEventListener('error', () => {
-                    setUploadStatus(prev => ({
-                        ...prev,
-                        [fileWithId.id]: {
-                            status: 'error',
-                            message: '네트워크 오류가 발생했습니다'
-                        }
-                    }));
-                });
-
-                xhr.open('PUT', fileWithId.preSignedUrl);
-                xhr.send(fileWithId.file);
-
-                xhr.onload = () => resolve();
-                xhr.onerror = () => reject();
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : '알 수 없는 오류';
-                setUploadStatus(prev => ({
-                    ...prev,
-                    [fileWithId.id]: {
-                        status: 'error',
-                        message: `업로드 실패: ${errorMessage}`
-                    }
-                }));
-            }
         });
+
+        const file: StorageInfo = {
+            originalFilename: fileWithId.file.webkitRelativePath || fileWithId.file.name,
+            location: "",
+            size: fileWithId.file.size,
+            storageKey: fileWithId.storageKey,
+            contentType: fileWithId.file.type,
+            fileHash: eTag.replace(/"/g, "")
+        };
+
+        await postFile(file);
+        setUploadStatus(prev => ({
+            ...prev,
+            [fileWithId.id]: {status: 'success', message: '업로드 완료', progress: 100}
+        }));
+    };
 
     const handleUpload = async () => {
         setUploading(true);
+        const filesToUpload = files.filter(fileWithId => uploadStatus[fileWithId.id]?.status === 'ready');
 
-        //준비 상태인 것만 필터
-        const filesToUpload = files.filter(fileWithId => {
-            const status = uploadStatus[fileWithId.id]?.status;
-            return status === 'ready';
-        });
-
-        // 병렬 업로드 (동시에 최대 3개)
-        const chunkSize = 3;
-        for (let i = 0; i < filesToUpload.length; i += chunkSize) {
-            const chunk: FileWithId[] = filesToUpload.slice(i, i + chunkSize);
-            const presignedUrls = await getPresignedUrl(chunk);
-
-            // presignedUrl을 각 파일에 매핑
-            const chunkWithUrls = chunk.map(fileWithId => {
-                const urlData = presignedUrls.find((item: {
-                    fileName: string,
-                    fileId: string
-                }) => item.fileId === fileWithId.id);
-                return {
-                    ...fileWithId,
-                    preSignedUrl: urlData?.preSignedUrl || urlData?.url,
-                    storageKey: urlData?.storageKey,
-                };
+        try {
+            const results = await uploadWithLimit(filesToUpload, async (file) => {
+                try {
+                    await uploadFile(file);
+                } catch (error) {
+                    markUploadError(file.id, error);
+                    throw error;
+                }
             });
 
-            console.log(chunkWithUrls);
-
-            await Promise.all(chunkWithUrls.map(fileWithId => {
-                uploadFile(fileWithId);
-            }));
+            results.forEach((result, index) => {
+                if (result.status === "rejected") {
+                    markUploadError(filesToUpload[index].id, result.reason);
+                }
+            });
+        } finally {
+            setUploading(false);
         }
-
-        setUploading(false);
-
-
     };
+
+    function markUploadError(id: string, error: unknown) {
+        const message = error instanceof Error ? error.message : '알 수 없는 오류';
+        setUploadStatus(prev => ({
+            ...prev,
+            [id]: {status: 'error', message: `업로드 실패: ${message}`}
+        }));
+    }
 
 
     const removeFile = (id: string) => {
